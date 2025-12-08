@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'firebase_options.dart';
 
 // Importing all screens
 import 'Screens/welcome_screen.dart';
@@ -16,8 +17,16 @@ import 'Screens/edit_profile_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // Initialize Firebase
-  await Firebase.initializeApp();
+  // Initialize Firebase with platform-specific options
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    print('Firebase initialized successfully');
+  } catch (e) {
+    print('Firebase initialization failed: $e');
+    print('App will continue without Firebase functionality');
+  }
   
   runApp(const SkillHubApp());
 }
@@ -66,27 +75,38 @@ class AuthWrapper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.authStateChanges(),
-      builder: (context, snapshot) {
-        // Show loading spinner while checking auth state
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(
-              child: CircularProgressIndicator(),
-            ),
-          );
-        }
+    try {
+      return StreamBuilder<User?>(
+        stream: FirebaseAuth.instance.authStateChanges(),
+        builder: (context, snapshot) {
+          // Show loading spinner while checking auth state
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Scaffold(
+              body: Center(
+                child: CircularProgressIndicator(),
+              ),
+            );
+          }
 
-        // If user is logged in, show home screen
-        if (snapshot.hasData) {
-          return const HomeScreen();
-        }
+          // Handle errors
+          if (snapshot.hasError) {
+            print('Auth error: ${snapshot.error}');
+            return const WelcomeScreen();
+          }
 
-        // If user is not logged in, show welcome screen
-        return const WelcomeScreen();
-      },
-    );
+          // If user is logged in, show home screen
+          if (snapshot.hasData) {
+            return const HomeScreen();
+          }
+
+          // If user is not logged in, show welcome screen
+          return const WelcomeScreen();
+        },
+      );
+    } catch (e) {
+      print('AuthWrapper error: $e');
+      // If Firebase is not initialized, show welcome screen
+      return const WelcomeScreen();
+    }
   }
 }
-// ...existing code...
